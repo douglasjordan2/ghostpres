@@ -81,6 +81,28 @@ describe("$project", () => {
     expect(values).toContain(2);
   });
 
+  test("$substrCP / $substr compile to 1-indexed substring", () => {
+    const { text, values } = aggregate([
+      $project({
+        excerpt: { $substrCP: ["$body", 0, 40] },
+        legacy: { $substr: ["$body", 6, 5] },
+      }),
+    ], opts);
+    expect(text).toContain("substring(");
+    expect(text).toContain("+ 1 for");
+    expect(values).toContain(40);
+    expect(values).toContain(6);
+  });
+
+  test("$substrBytes round-trips through bytea", () => {
+    const { text, values } = aggregate([
+      $project({ head: { $substrBytes: ["$body", 0, 5] } }),
+    ], opts);
+    expect(text).toContain("convert_to(");
+    expect(text).toContain("convert_from(");
+    expect(values).toContain(5);
+  });
+
   test("$slice three-arg form emits skip + take bounds", () => {
     const { text, values } = aggregate([
       $project({ window: { $slice: ["$order_package_ids", 1, 2] } }),

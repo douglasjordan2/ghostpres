@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import postgres from "postgres";
 import { feedTyped, topAuthorsTyped, tagStatsTyped } from "../../examples/blog-typed.ts";
 import { feedPipeline } from "../../examples/blog.ts";
-import { aggregate } from "../../src/index.ts";
+import { aggregate, ghost, $match, $project } from "../../src/index.ts";
 import { seedBlog } from "../../examples/blog-seed.ts";
 
 const url =
@@ -101,6 +101,24 @@ describeIf("integration: blog example", () => {
     const without = feedPipeline({ since: "2025-01-01T00:00:00Z" });
     const withTag = feedPipeline({ since: "2025-01-01T00:00:00Z", tag: "essay" });
     expect(withTag.length).toBe(without.length + 1);
+  });
+
+  test("$substrCP derives an excerpt; $substrBytes counts bytes not code points", async () => {
+    const rows = (await ghost(exec).collection("posts").run([
+      $match({ title: "On loops and the imagination" }),
+      $project({
+        excerpt: { $substrCP: ["$body", 0, 11] },
+        legacy: { $substr: ["$body", 6, 5] },
+        cp: { $substrCP: ["héllo", 0, 3] },
+        bytes: { $substrBytes: ["héllo", 0, 3] },
+      }),
+    ])) as { excerpt: string; legacy: string; cp: string; bytes: string }[];
+
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.excerpt).toBe("Short essay");
+    expect(rows[0]!.legacy).toBe("essay");
+    expect(rows[0]!.cp).toBe("hél");
+    expect(rows[0]!.bytes).toBe("hé");
   });
 
   test("$match scalar against array field uses jsonb containment (Mongo polymorphic semantics)", async () => {

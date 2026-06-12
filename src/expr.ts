@@ -128,6 +128,14 @@ const arithmetic = (op: string): OpCompiler => (arg, ctx) => {
   };
 };
 
+const substrCP: OpCompiler = (arg, ctx) => {
+  const args = arg as Expr[];
+  const input = coerce(compileExpr(args[0]!, ctx), "text").sql;
+  const start = coerce(compileExpr(args[1]!, ctx), "int").sql;
+  const length = coerce(compileExpr(args[2]!, ctx), "int").sql;
+  return { sql: sql`substring(${input} from ${start} + 1 for ${length})`, kind: "text" };
+};
+
 const ops: Record<string, OpCompiler> = {
   $literal: (arg) => {
     if (arg === null) return { sql: sql`null::jsonb`, kind: "jsonb" };
@@ -219,6 +227,18 @@ const ops: Record<string, OpCompiler> = {
     sql: sql`char_length(${coerce(compileExpr(arg, ctx), "text").sql})`,
     kind: "int",
   }),
+  $substrCP: substrCP,
+  $substr: substrCP,
+  $substrBytes: (arg, ctx) => {
+    const args = arg as Expr[];
+    const input = coerce(compileExpr(args[0]!, ctx), "text").sql;
+    const start = coerce(compileExpr(args[1]!, ctx), "int").sql;
+    const length = coerce(compileExpr(args[2]!, ctx), "int").sql;
+    return {
+      sql: sql`convert_from(substring(convert_to(${input}, 'UTF8') from ${start} + 1 for ${length}), 'UTF8')`,
+      kind: "text",
+    };
+  },
   $split: (arg, ctx) => {
     const args = arg as Expr[];
     const input = coerce(compileExpr(args[0]!, ctx), "text").sql;
