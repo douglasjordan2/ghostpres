@@ -70,6 +70,26 @@ describe("$project", () => {
     ], opts);
     expect(text).toContain("concat(");
   });
+
+  test("$slice two-arg form emits ordinality window", () => {
+    const { text, values } = aggregate([
+      $project({ top_ids: { $slice: ["$order_package_ids", 2] } }),
+    ], opts);
+    expect(text).toContain("with ordinality");
+    expect(text).toContain("jsonb_agg(e order by ord)");
+    expect(text).toContain("jsonb_array_length(");
+    expect(values).toContain(2);
+  });
+
+  test("$slice three-arg form emits skip + take bounds", () => {
+    const { text, values } = aggregate([
+      $project({ window: { $slice: ["$order_package_ids", 1, 2] } }),
+    ], opts);
+    expect(text).toContain("with ordinality");
+    expect(text).toContain("greatest(case when");
+    expect(values).toContain(1);
+    expect(values).toContain(2);
+  });
 });
 
 describe("$addFields", () => {
