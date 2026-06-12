@@ -158,4 +158,46 @@ describeIf("integration: pipeline against real postgres", () => {
     expect(orders.length).toBe(1);
     expect((orders[0] as { order_id: string }).order_id).toBe("1002");
   });
+
+  test("$slice two-arg in $project: first n / last n", async () => {
+    const orders = await g.collection("shopify_orders").run<{
+      first_two: number[];
+      last_two: number[];
+      all_of_them: number[];
+      none: number[];
+    }>([
+      $match({ order_id: "1001" }),
+      $project({
+        first_two: { $slice: ["$order_package_ids", 2] },
+        last_two: { $slice: ["$order_package_ids", -2] },
+        all_of_them: { $slice: ["$order_package_ids", 10] },
+        none: { $slice: ["$order_package_ids", 0] },
+      }),
+    ]);
+    expect(orders.length).toBe(1);
+    expect(orders[0]!.first_two).toEqual([1, 2]);
+    expect(orders[0]!.last_two).toEqual([2, 4]);
+    expect(orders[0]!.all_of_them).toEqual([1, 2, 4]);
+    expect(orders[0]!.none).toEqual([]);
+  });
+
+  test("$slice three-arg in $addFields: skip + take, negative position", async () => {
+    const orders = await g.collection("shopify_orders").run<{
+      middle: number[];
+      from_end: number[];
+      past_start: number[];
+    }>([
+      $match({ order_id: "1001" }),
+      $addFields({
+        middle: { $slice: ["$order_package_ids", 1, 2] },
+        from_end: { $slice: ["$order_package_ids", -2, 1] },
+        past_start: { $slice: ["$order_package_ids", -10, 2] },
+      }),
+      $project({ middle: 1, from_end: 1, past_start: 1 }),
+    ]);
+    expect(orders.length).toBe(1);
+    expect(orders[0]!.middle).toEqual([2, 4]);
+    expect(orders[0]!.from_end).toEqual([2]);
+    expect(orders[0]!.past_start).toEqual([1, 2]);
+  });
 });

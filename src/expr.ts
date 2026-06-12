@@ -314,6 +314,24 @@ const ops: Record<string, OpCompiler> = {
       kind: "jsonb",
     };
   },
+  $slice: (arg, ctx) => {
+    const args = arg as Expr[];
+    const arr = coerce(compileExpr(args[0]!, ctx), "jsonb").sql;
+    if (args.length === 2) {
+      const n = coerce(compileExpr(args[1]!, ctx), "int").sql;
+      return {
+        sql: sql`(select coalesce(jsonb_agg(e order by ord), '[]'::jsonb) from jsonb_array_elements(${arr}) with ordinality as t(e, ord) where (${n} >= 0 and ord <= ${n}) or (${n} < 0 and ord > jsonb_array_length(${arr}) + ${n}))`,
+        kind: "jsonb",
+      };
+    }
+    const pos = coerce(compileExpr(args[1]!, ctx), "int").sql;
+    const n = coerce(compileExpr(args[2]!, ctx), "int").sql;
+    const start = sql`greatest(case when ${pos} < 0 then jsonb_array_length(${arr}) + ${pos} else ${pos} end, 0)`;
+    return {
+      sql: sql`(select coalesce(jsonb_agg(e order by ord), '[]'::jsonb) from jsonb_array_elements(${arr}) with ordinality as t(e, ord) where ord > ${start} and ord <= ${start} + ${n})`,
+      kind: "jsonb",
+    };
+  },
 
   $sum: (arg, ctx) => {
     const c = coerce(compileExpr(arg, ctx), "jsonb").sql;
